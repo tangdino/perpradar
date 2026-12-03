@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PerpRadar - Funding &amp; Liquidation-Risk Sentinel for Solana Perps</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #0b0f14; color: #e6edf3; }
+  header { padding: 20px 24px 8px; }
+  h1 { margin: 0; font-size: 22px; letter-spacing: .2px; }
+  h1 .radar { color: #4cc38a; }
+  .sub { color: #9aa7b4; font-size: 13px; margin-top: 4px; }
+  .badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; vertical-align: middle; margin-left: 8px; }
+  .badge.live { background: #123524; color: #4cc38a; border: 1px solid #1f5c3d; }
+  .badge.error { background: #3d1a1a; color: #f28b82; border: 1px solid #6e2b2b; }
+  main { padding: 12px 24px 28px; display: grid; gap: 16px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+  .card { background: #11161d; border: 1px solid #1e2630; border-radius: 10px; padding: 12px 14px; }
+  .card .k { color: #9aa7b4; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+  .card .v { font-size: 20px; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  section { background: #11161d; border: 1px solid #1e2630; border-radius: 10px; padding: 14px 16px; }
+  section h2 { margin: 0 0 10px; font-size: 14px; color: #c9d4e0; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 7px 8px; text-align: right; border-bottom: 1px solid #1a222c; }
+  th { color: #9aa7b4; font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+  td:first-child, th:first-child { text-align: left; }
+  .pos { color: #f28b82; } .neg { color: #4cc38a; }
+  .riskbar { display: inline-block; width: 90px; height: 8px; background: #1a222c; border-radius: 4px; overflow: hidden; vertical-align: middle; margin-right: 6px; }
+  .riskbar i { display: block; height: 100%; }
+  .band-LOW { color: #4cc38a; } .band-MODERATE { color: #e3b341; } .band-HIGH { color: #f0883e; } .band-EXTREME { color: #f28b82; }
+  .fill-LOW { background: #4cc38a; } .fill-MODERATE { background: #e3b341; } .fill-HIGH { background: #f0883e; } .fill-EXTREME { background: #f28b82; }
+  .alerts { display: grid; gap: 6px; font-size: 12.5px; }
+  .alert { border-left: 3px solid #30363d; padding: 4px 8px; background: #0d1218; border-radius: 0 6px 6px 0; }
+  .alert .t { color: #9aa7b4; font-size: 11px; }
+  .alert.FUNDING_EXTREME, .alert.CASCADE_RISK { border-left-color: #f28b82; }
+  .alert.SKEW_EXTREME, .alert.OI_SPIKE, .alert.FUNDING_FLIP { border-left-color: #e3b341; }
+  .alert.PAPER_OPEN, .alert.PAPER_CLOSE { border-left-color: #4cc38a; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 900px) { .cols { grid-template-columns: 1fr; } }
+  .muted { color: #9aa7b4; font-size: 12px; }
+  footer { padding: 0 24px 24px; color: #768390; font-size: 12px; line-height: 1.5; }
+  code { background: #161c24; padding: 0 4px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="radar">PerpRadar</span> - Funding &amp; Liquidation-Risk Sentinel<span id="badge" class="badge live">connecting</span></h1>
+  <div class="sub">Solana perpetuals on Velocity Exchange, read directly from on-chain program accounts. Funding extremes, one-sided positioning and thin books - flagged before they cascade.</div>
+  <div class="sub" id="updated"></div>
+</header>
+<main>
+  <div class="cards">
+    <div class="card"><div class="k">Markets watched</div><div class="v" id="c-markets">-</div></div>
+    <div class="card"><div class="k">Total open interest</div><div class="v" id="c-oi">-</div></div>
+    <div class="card"><div class="k">Position holders</div><div class="v" id="c-users">-</div></div>
+    <div class="card"><div class="k">Widest funding (APR)</div><div class="v" id="c-funding">-</div></div>
+    <div class="card"><div class="k">Paper book equity</div><div class="v" id="c-equity">-</div></div>
+  </div>
+
+  <section>
+    <h2>Perpetual markets - live from Solana mainnet</h2>
+    <table>
+      <thead><tr>
+        <th>Market</th><th>Price</th><th>Funding / hr</th><th>Funding APR</th><th>Paid by</th>
+        <th>Open interest</th><th>Long / Short</th><th>Holders</th><th>Cascade risk</th>
+      </tr></thead>
+      <tbody id="rows"><tr><td colspan="9" class="muted">Loading live snapshot...</td></tr></tbody>
+    </table>
+    <p class="muted">Cascade risk (0-100) = funding extremity (35) + positioning skew (25) + thin open interest (25) + fragile holder base (15). Thin, one-sided markets with extreme funding are where liquidation cascades start.</p>
+  </section>
+
+  <div class="cols">
+    <section>
+      <h2>Paper funding-harvest book (simulated, $10,000)</h2>
+      <div id="book" class="muted">No cycles yet.</div>
+    </section>
+    <section>
+      <h2>Alerts &amp; agent decisions</h2>
+      <div class="alerts" id="alerts"><div class="muted">No alerts yet.</div></div>
+    </section>
+  </div>
+</main>
+<footer>
+  Data: Velocity Exchange program accounts (<code>vELoC1audYbSYVRXn1vPaV8Axoa9oU6BYmNGZZBDZ1P</code>) read directly via Solana RPC - no intermediary API, no API key. Velocity is the relaunched Solana perps venue built from the Drift v2 codebase; PerpRadar hand-decodes its market accounts because the published SDK IDLs cannot decode the live account layout.
+  The paper book is a simulation for research only. Nothing here is financial advice.
+</footer>
+<script>
+const fmt$ = (n) => '$' + Math.round(n).toLocaleString('en-US');
+function render(s) {
+  const badge = document.getElementById('badge');
+  badge.textContent = s.status === 'live' ? 'LIVE' : s.status;
+  badge.className = 'badge ' + (s.status === 'live' ? 'live' : 'error');
+  document.getElementById('updated').textContent = s.updatedAt ? 'Last cycle: ' + new Date(s.updatedAt).toLocaleString() : (s.error || '');
+  const ms = s.markets || [];
+  document.getElementById('c-markets').textContent = ms.length;
+  document.getElementById('c-oi').textContent = fmt$(ms.reduce((a, m) => a + m.oiUsd, 0));
+  document.getElementById('c-users').textContent = ms.reduce((a, m) => a + m.usersWithBase, 0);
+  const widest = ms.reduce((a, m) => Math.abs(m.fundingAprPct) > Math.abs(a) ? m.fundingAprPct : a, 0);
+  document.getElementById('c-funding').textContent = (widest >= 0 ? '+' : '') + widest.toFixed(0) + '%';
+  if (s.book) document.getElementById('c-equity').textContent = fmt$(s.book.equity);
+  document.getElementById('rows').innerHTML = ms.map((m) => `
+    <tr>
+      <td><strong>${m.name}</strong></td>
+      <td>$${m.price.toLocaleString('en-US', { maximumFractionDigits: 4 })}</td>
+      <td class="${m.fundingPctHr >= 0 ? 'pos' : 'neg'}">${m.fundingPctHr >= 0 ? '+' : ''}${m.fundingPctHr.toFixed(4)}%</td>
+      <td class="${m.fundingAprPct >= 0 ? 'pos' : 'neg'}">${m.fundingAprPct >= 0 ? '+' : ''}${m.fundingAprPct.toFixed(0)}%</td>
+      <td>${m.signal ? m.signal.payer : ''}</td>
+      <td>${fmt$(m.oiUsd)}</td>
+      <td>${m.longShortRatio ? m.longShortRatio.toFixed(2) : 'n/a'}</td>
+      <td>${m.usersWithBase}</td>
+      <td><span class="riskbar"><i class="fill-${m.risk.band}" style="width:${m.risk.total}%"></i></span><span class="band-${m.risk.band}">${m.risk.total} ${m.risk.band}</span></td>
+    </tr>`).join('') || '<tr><td colspan="9" class="muted">No data yet.</td></tr>';
+  if (s.book) {
+    const b = s.book;
+    const pos = b.positions.length
+      ? b.positions.map((p) => `<div>${p.market} paper <strong>${p.side}</strong> $${p.notional} @ $${p.entryPrice.toFixed(4)} - funding accrued $${p.accruedFunding.toFixed(2)}, price P&amp;L $${p.unrealizedPnl.toFixed(2)}</div>`).join('')
+      : '<div>No open paper positions. The agent opens one when |funding APR| &ge; 75% on the side that collects funding.</div>';
+    document.getElementById('book').innerHTML =
+      `<div>Equity <strong style="color:#e6edf3">${fmt$(b.equity)}</strong> - realized $${b.realizedPnl.toFixed(2)} - unrealized $${b.unrealizedPnl.toFixed(2)} - closed trades ${b.closedCount}</div>` + pos;
+  }
+  const alerts = s.alerts || [];
+  document.getElementById('alerts').innerHTML = alerts.length
+    ? alerts.map((a) => `<div class="alert ${a.type}"><span class="t">${new Date(a.ts).toLocaleTimeString()} - ${a.type} - ${a.market || ''}</span><br>${a.detail || ''}</div>`).join('')
+    : '<div class="muted">No alerts yet.</div>';
+}
+async function tick() {
+  try { const r = await fetch('/api/status'); render(await r.json()); } catch (e) { /* retry */ }
+}
+tick(); setInterval(tick, 30000);
+</script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+{
+  "name": "perpradar",
+  "version": "0.1.0",
+  "description": "PerpRadar - funding-rate and liquidation-risk sentinel for Solana perpetuals (Drift), read directly from on-chain state",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "node server.mjs",
+    "agent": "node agent.mjs",
+    "scan": "node scan-once.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@solana/web3.js": "^1.98.0",
+    "@velocity-exchange/sdk": "^0.27.0"
+  }
+}
