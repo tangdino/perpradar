@@ -4,7 +4,6 @@
   "description": "PerpRadar - funding-rate and liquidation-risk sentinel for Solana perpetuals (Drift), read directly from on-chain state",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
     "start": "node server.mjs",
     "agent": "node agent.mjs",
     "scan": "node scan-once.mjs"
